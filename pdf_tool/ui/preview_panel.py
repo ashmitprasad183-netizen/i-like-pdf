@@ -44,18 +44,36 @@ class PreviewPanel(ctk.CTkFrame):
         self._render()
 
     def _render(self) -> None:
-        def task():
-            try:
-                prev = Previewer()
-                meta = prev.get_metadata(self.input_file)
-                self.meta_var.set(f"{os.path.basename(self.input_file)} — {meta.pages} pages")
-                thumbs = prev.render_thumbnails(self.input_file)
-                self._show_thumbs(thumbs)
-                self.status_bus.publish("Preview ready")
-            except Exception as e:
-                self.status_bus.publish(f"Error: {e}")
+    def task():
+        try:
+            prev = Previewer()
+            # If self.input_files is a list of selected files, else make it a list with the single file
+            files = getattr(self, "input_files", [self.input_file])
+            meta_strings = []
+            thumbs = []
+            for file in files:
+                meta = prev.get_metadata(file)
+                meta_strings.append(f"{os.path.basename(file)} — {meta.pages} pages")
+                # Only render and take the first page's thumbnail
+                file_thumbs = prev.render_thumbnails(file)
+                if file_thumbs:
+                    thumbs.append(file_thumbs[0])
+            self.meta_var.set("\n".join(meta_strings))
+            self._show_thumbs(thumbs)
+            self.status_bus.publish("Previews ready")
+        except Exception as e:
+            self.status_bus.publish(f"Error: {e}")
+    threading.Thread(target=task, daemon=True).start()
 
-        threading.Thread(target=task, daemon=True).start()
+def _show_thumbs(self, pil_images):
+    for w in self.canvas.winfo_children():
+        w.destroy()
+    self._images_tk.clear()
+    for i, img in enumerate(pil_images, start=1):
+        tkimg = ImageTk.PhotoImage(img)
+        self._images_tk.append(tkimg)
+        lbl = ctk.CTkLabel(self.canvas, image=tkimg, text=f"File {i} (Page 1)", compound="top")
+        lbl.pack(padx=6, pady=6)
 
     def _show_thumbs(self, pil_images):
         for w in self.canvas.winfo_children():
